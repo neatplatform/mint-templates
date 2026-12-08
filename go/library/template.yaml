@@ -1,0 +1,19 @@
+name: library
+description: A template for creating a Go library.
+
+edits:
+  deletes:
+    - glob: 'template.yaml'
+  moves:
+    - src: 'library.go'
+      dest: '{{.Name}}.go'
+    - src: 'library_test.go'
+      dest: '{{.Name}}_test.go'
+  appends:
+  replaces:
+    - filepath: '(go.mod|\.go|\.md)$'
+      old: 'library'
+      new: '{{.Name}}'
+    - filepath: 'mint.yaml$'
+      old: 'team-id'
+      new: '{{.Owner}}'
