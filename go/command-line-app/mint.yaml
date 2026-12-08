@@ -1,0 +1,17 @@
+version: "1.0"
+
+project:
+  owner: team-id
+  language: go
+  profile: command-line-app
+  build:
+    cross_compile: true
+    platforms:
+      - linux-arm64
+      - linux-amd64
+      - darwin-arm64
+      - darwin-amd64
+      - windows-arm64
+      - windows-amd64
+  release:
+    mode: indirect
