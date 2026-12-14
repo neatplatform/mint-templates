@@ -1,0 +1,51 @@
+name: Go
+on:
+  pull_request:
+    branches:
+      - main  # Pre-merge validation
+  merge_group:
+    branches:
+      - main  # Merge queue validation
+
+jobs:
+  # Detect which Go templates changed.
+  check-paths:
+    runs-on: ubuntu-latest
+    outputs:
+      command-line-app-changed: ${{ steps.command-line-app.outputs.changed }}
+      library-changed:          ${{ steps.library.outputs.changed }}
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v7
+      - name: Check command-line-app
+        id: command-line-app
+        uses: neatplatform/actions/check-paths@main
+        with:
+          paths: |
+            ./go/command-line-app/**
+      - name: Check library
+        id: library
+        uses: neatplatform/actions/check-paths@main
+        with:
+          paths: |
+            ./go/library/**
+
+  command-line-app:
+    name: command-line-app
+    needs: check-paths
+    if: needs.check-paths.outputs.command-line-app-changed == 'true'
+    uses: neatplatform/actions/.github/workflows/reusable-go.yml@main
+    permissions:
+      contents: read
+    with:
+      path: ./go/command-line-app
+      build_command: make build
+  library:
+    name: library
+    needs: check-paths
+    if: needs.check-paths.outputs.library-changed == 'true'
+    uses: neatplatform/actions/.github/workflows/reusable-go.yml@main
+    permissions:
+      contents: read
+    with:
+      path: ./go/library

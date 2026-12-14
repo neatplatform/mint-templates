@@ -1,0 +1,20 @@
+name: library
+description: A template for creating a Go library.
+
+edits:
+  deletes:
+    - glob: 'template.yaml'
+  moves:
+    - src: 'cmd/gizmo'
+      dest: 'cmd/{{.Name}}'
+  appends:
+  replaces:
+    - filepath: '(go.mod|\.go|\.md)$'
+      old: 'command-line-app'
+      new: '{{.Name}}'
+    - filepath: '(\.md|\.go|\.gitignore|Makefile)$'
+      old: 'gizmo'
+      new: '{{.Name}}'
+    - filepath: 'mint.yaml$'
+      old: 'team-id'
+      new: '{{.Owner}}'
