@@ -4,11 +4,10 @@
 
 .DEFAULT_GOAL := help
 
-BIN_DIR          := bin
-BIN_NAME         := gizmo
-MAIN_PKG         := ./cmd/gizmo
-COVERAGE_PROFILE := coverage.out
-COVERAGE_REPORT  := coverage.html
+# Build
+BIN_DIR  := bin
+BIN_NAME := gizmo
+MAIN_PKG := ./cmd/gizmo
 
 METADATA_PKG := $(shell go list ./... | grep -E 'metadata$$' | head -n 1)
 LDFLAGS := \
@@ -21,6 +20,10 @@ LDFLAGS := \
 
 # Target platforms for cross-compilation.
 PLATFORMS := linux-arm64 linux-amd64 darwin-arm64 darwin-amd64 windows-arm64 windows-amd64
+
+# Coverage
+COVERAGE_PROFILE := coverage.out
+COVERAGE_REPORT  := coverage.html
 
 # Prints its argument in green.
 define print_green
@@ -35,6 +38,7 @@ endef
 
 # Compiles the binary for a target platform.
 define cross_compile
+	CGO_ENABLED=0 \
 	GOOS=$(word 1,$(subst -, ,$(1))) \
 	GOARCH=$(word 2,$(subst -, ,$(1))) \
 	go build -ldflags "$(LDFLAGS)" -o $(BIN_DIR)/$(BIN_NAME)-$(1) $(MAIN_PKG); \
@@ -72,6 +76,10 @@ install: ## Install the binary into GOBIN
 test: ## Run all tests
 	go test ./...
 
+.PHONY: test-short
+test-short: ## Run all tests except the long-running ones
+	go test -short ./...
+
 .PHONY: test-race
 test-race: ## Run all tests with the race detector
 	go test -race ./...
@@ -94,5 +102,5 @@ clean: ## Remove the binary and generated files
 help: ## Show this help
 	@awk 'BEGIN { FS = ":.*## " } \
 		/^####/ { printf "\n\033[1m%s\033[0m\n\n", substr($$0, 6) } \
-		/^[a-zA-Z_-]+:.*## / { printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
+		/^[a-zA-Z0-9._-]+:.*## / { printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
 	@echo
