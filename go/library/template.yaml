@@ -11,7 +11,7 @@ edits:
       dest: '{{.Name}}_test.go'
   appends:
   replaces:
-    - filepath: '(go.mod|\.go|\.md)$'
+    - filepath: '(\.md|go.mod|\.go)$'
       old: 'library'
       new: '{{.Name}}'
     - filepath: 'mint.yaml$'

@@ -1,0 +1,175 @@
+syntax = "proto3";
+
+package file.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "grpc-service-layered/gen/file/v1;filev1";
+
+// FileService manages upload, download, retrieval, and synchronization of files.
+service FileService {
+  // GetFileMetadata returns metadata for a single file identified by ID.
+  // It does not return file content.
+  rpc GetFileMetadata(GetFileMetadataRequest) returns (GetFileMetadataResponse);
+
+  // UploadFile creates a file, or replaces an existing one if file_uuid is set.
+  // It accepts a stream of messages representing a single file:
+  // the first message MUST carry FileUploadMetadata, and every subsequent
+  // message MUST carry a chunk of the file's content. The server responds
+  // once with the resulting file's metadata after the stream is closed.
+  rpc UploadFile(stream UploadFileRequest) returns (UploadFileResponse);
+
+  // DownloadFile streams a single file back to the caller:
+  // the first message carries the file's metadata,
+  // and every subsequent message carries a chunk of the file's content.
+  rpc DownloadFile(DownloadFileRequest) returns (stream DownloadFileResponse);
+
+  // SyncFiles implements a two-way reconciliation protocol:
+  // the client streams the checksums of files it holds locally, and the server streams back,
+  // for each, whether the client's copy is up-to-date or needs to be uploaded, downloaded, or deleted.
+  // Messages on each side are correlated by file_uuid and are not necessarily sent in lockstep.
+  rpc SyncFiles(stream SyncFilesRequest) returns (stream SyncFilesResponse);
+}
+
+// FileMetadata is the canonical representation of a file resource returned by this service.
+message FileMetadata {
+  // Unique, server-assigned identifier of the file.
+  string uuid = 1;
+
+  // Original file name, including extension.
+  string name = 2;
+
+  // IANA media type of the file's content.
+  string content_type = 3;
+
+  // Size of the file's content in bytes.
+  int64 size_bytes = 4;
+
+  // Lowercase hex-encoded SHA-256 checksum of the file's content.
+  string checksum_sha256 = 5;
+
+  // Time the file was first uploaded.
+  google.protobuf.Timestamp created_at = 6;
+
+  // Time the file's content was last modified.
+  google.protobuf.Timestamp updated_at = 7;
+}
+
+// FileChunk is a chunk of a file's content, sent as part of an UploadFile or DownloadFile stream.
+message FileChunk {
+  // data is a contiguous slice of the file's content.
+  bytes data = 1;
+
+  // offset is the byte offset of this chunk within the file.
+  int64 offset = 2;
+}
+
+// GetFileMetadataRequest identifies the file to look up.
+message GetFileMetadataRequest {
+  // UUID of the file to retrieve metadata for.
+  string file_uuid = 1;
+}
+
+// GetFileMetadataResponse carries the requested file's metadata.
+message GetFileMetadataResponse {
+  FileMetadata metadata = 1;
+}
+
+// UploadFileRequest is one message in an UploadFile client stream.
+// The first message on the stream must set metadata; every following message must set chunk.
+message UploadFileRequest {
+  oneof data {
+    UploadFileMetadata metadata = 1;
+    FileChunk chunk = 2;
+  }
+}
+
+// UploadFileMetadata carries the client-supplied attributes needed to
+// create or replace a file, sent as the first message of an UploadFile stream.
+message UploadFileMetadata {
+  // Desired file name, including extension.
+  string name = 1;
+
+  // IANA media type of the file's content.
+  string content_type = 2;
+
+  // The expected size of the file's content in bytes.
+  int64 size_bytes = 3;
+
+  // UUID of the existing file to replace.
+  // Empty to create a new file.
+  string file_uuid = 4;
+
+  // Hex-encoded SHA-256 checksum the client last knew to be in sync with the server.
+  // Required if file_uuid is set, and must be empty otherwise.
+  string last_synced_checksum_sha256 = 5;
+}
+
+// UploadFileResponse is returned once, after the client half-closes the UploadFile stream,
+// and describes the file as stored by the server.
+message UploadFileResponse {
+  FileMetadata metadata = 1;
+}
+
+// DownloadFileRequest identifies the file to download.
+message DownloadFileRequest {
+  // UUID of the file to download.
+  string file_uuid = 1;
+}
+
+// DownloadFileResponse is one message in a DownloadFile server stream.
+// The first message on the stream sets metadata; every following message sets chunk.
+message DownloadFileResponse {
+  oneof data {
+    FileMetadata metadata = 1;
+    FileChunk chunk = 2;
+  }
+}
+
+// SyncFilesRequest reports the state of one file as currently held by the client.
+message SyncFilesRequest {
+  // UUID of the file being reported (required).
+  // A file never uploaded has no UUID yet; use UploadFile for it instead.
+  string file_uuid = 1;
+
+  // Hex-encoded SHA-256 checksum the client last knew to be in sync with the server (required).
+  string last_synced_checksum_sha256 = 2;
+
+  // Hex-encoded SHA-256 checksum of the client's current local copy (required).
+  string current_checksum_sha256 = 3;
+}
+
+// SyncFilesResponse reports the action the client should take for one file,
+// correlated to a prior SyncFilesRequest by file_uuid.
+message SyncFilesResponse {
+  // Action tells the client what it must do to reconcile one file against the server's copy.
+  enum Action {
+    // Default value; must never be intentionally set.
+    // Its presence indicates the sending side omitted the field.
+    ACTION_UNSPECIFIED = 0;
+
+    // The client's copy already matches the server's; no action needed.
+    ACTION_OK = 1;
+
+    // The file no longer exists on the server; the client should delete its local copy.
+    ACTION_DELETE = 2;
+
+    // The client's copy is newer than the server's; it should call UploadFile
+    // with the same file_uuid and last_synced_checksum_sha256.
+    ACTION_UPLOAD = 3;
+
+    // The server's copy is newer than the client's; it should call DownloadFile.
+    ACTION_DOWNLOAD = 4;
+
+    // Both the client's and the server's copies changed independently since they last agreed,
+    // or the client's copy changed and the file no longer exists on the server;
+    // the client must resolve the conflict before syncing.
+    ACTION_CONFLICT = 5;
+  }
+
+  // UUID of the file this response pertains to.
+  string file_uuid = 1;
+
+  // Action the client should take to reconcile its local copy.
+  Action action = 2;
+}

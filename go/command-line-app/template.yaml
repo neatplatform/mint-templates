@@ -1,5 +1,5 @@
-name: library
-description: A template for creating a Go library.
+name: command-line-app
+description: A template for creating command-line applications in Go.
 
 edits:
   deletes:
@@ -9,7 +9,7 @@ edits:
       dest: 'cmd/{{.Name}}'
   appends:
   replaces:
-    - filepath: '(go.mod|\.go|\.md)$'
+    - filepath: '(\.md|go.mod|\.go)$'
       old: 'command-line-app'
       new: '{{.Name}}'
     - filepath: '(\.md|\.go|\.gitignore|Makefile)$'
