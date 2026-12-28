@@ -31,10 +31,10 @@ func TestNew(t *testing.T) {
 
 		assert.IsType(t, &controller{}, c)
 
-		ctrl, ok := c.(*controller)
+		cc, ok := c.(*controller)
 		assert.True(t, ok)
-		assert.Same(t, metadataStore, ctrl.metadataStore)
-		assert.Same(t, contentClient, ctrl.contentClient)
+		assert.Same(t, metadataStore, cc.metadataStore)
+		assert.Same(t, contentClient, cc.contentClient)
 	})
 }
 

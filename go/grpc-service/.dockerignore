@@ -1,0 +1,42 @@
+# IDE and OS-specific files
+**/.idea/
+**/.vscode/
+**/.DS_Store
+**/Thumbs.db
+
+# Version control
+.git
+.gitignore
+
+# Build directories and binaries
+/bin/
+/build/
+/dist/
+/main
+/service
+
+# Test files
+**/*_test.go
+**/*.test
+**/*.out
+/cover.html
+/coverage.html
+
+# Log files
+**/*.log
+
+# Environment files
+**/.env
+**/.env.*
+
+# Local development files
+**/*.md
+/db/
+/test/
+/proto/
+/buf.yaml
+/buf.gen.yaml
+/Makefile
+/Dockerfile
+/.dockerignore
+/compose.yaml

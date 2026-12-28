@@ -12,8 +12,10 @@ jobs:
   check-paths:
     runs-on: ubuntu-latest
     outputs:
-      command-line-app-changed: ${{ steps.command-line-app.outputs.changed }}
-      library-changed:          ${{ steps.library.outputs.changed }}
+      command-line-app-changed:     ${{ steps.command-line-app.outputs.changed }}
+      grpc-service-changed:         ${{ steps.grpc-service.outputs.changed }}
+      grpc-service-layered-changed: ${{ steps.grpc-service-layered.outputs.changed }}
+      library-changed:              ${{ steps.library.outputs.changed }}
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v7
@@ -23,6 +25,18 @@ jobs:
         with:
           paths: |
             ./go/command-line-app/**
+      - name: Check grpc-service
+        id: grpc-service
+        uses: neatplatform/actions/check-paths@main
+        with:
+          paths: |
+            ./go/grpc-service/**
+      - name: Check grpc-service-layered
+        id: grpc-service-layered
+        uses: neatplatform/actions/check-paths@main
+        with:
+          paths: |
+            ./go/grpc-service-layered/**
       - name: Check library
         id: library
         uses: neatplatform/actions/check-paths@main
@@ -39,6 +53,26 @@ jobs:
       contents: read
     with:
       path: ./go/command-line-app
+      build_command: make build
+  grpc-service:
+    name: grpc-service
+    needs: check-paths
+    if: needs.check-paths.outputs.grpc-service-changed == 'true'
+    uses: neatplatform/actions/.github/workflows/reusable-go.yml@main
+    permissions:
+      contents: read
+    with:
+      path: ./go/grpc-service
+      build_command: make build
+  grpc-service-layered:
+    name: grpc-service-layered
+    needs: check-paths
+    if: needs.check-paths.outputs.grpc-service-layered-changed == 'true'
+    uses: neatplatform/actions/.github/workflows/reusable-go.yml@main
+    permissions:
+      contents: read
+    with:
+      path: ./go/grpc-service-layered
       build_command: make build
   library:
     name: library

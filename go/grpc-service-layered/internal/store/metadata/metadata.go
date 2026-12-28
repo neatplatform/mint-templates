@@ -309,7 +309,7 @@ func (s *postgresStore) Create(ctx context.Context, in *FileMetadataInput) (_ *f
 	return created, nil
 }
 
-func (s *postgresStore) Get(ctx context.Context, id uuid.UUID) (_ *filemodel.FileMetadata, err error) {
+func (s *postgresStore) Get(ctx context.Context, uuid uuid.UUID) (_ *filemodel.FileMetadata, err error) {
 	ctx, end := s.observe(ctx, "Get")
 	defer end(&err)
 
@@ -318,10 +318,10 @@ func (s *postgresStore) Get(ctx context.Context, id uuid.UUID) (_ *filemodel.Fil
 		return nil, err
 	}
 
-	row := p.QueryRow(ctx, getQuery, id)
+	row := p.QueryRow(ctx, getQuery, uuid)
 	m, err := scanFileMetadata(row)
 	if err != nil {
-		return nil, fmt.Errorf("cannot get file metadata %s: %w", id, mapError(err))
+		return nil, fmt.Errorf("cannot get file metadata %s: %w", uuid, mapError(err))
 	}
 
 	return m, nil
@@ -354,7 +354,7 @@ func (s *postgresStore) List(ctx context.Context, opts pg.PageOptions) (_ []*fil
 	return list, nil
 }
 
-func (s *postgresStore) Update(ctx context.Context, id uuid.UUID, expectedChecksum string, in *FileMetadataInput) (_ *filemodel.FileMetadata, err error) {
+func (s *postgresStore) Update(ctx context.Context, uuid uuid.UUID, expectedChecksum string, in *FileMetadataInput) (_ *filemodel.FileMetadata, err error) {
 	ctx, end := s.observe(ctx, "Update")
 	defer end(&err)
 
@@ -367,16 +367,16 @@ func (s *postgresStore) Update(ctx context.Context, id uuid.UUID, expectedChecks
 		return nil, fmt.Errorf("file metadata input cannot be nil: %w", pg.ErrInvalid)
 	}
 
-	row := p.QueryRow(ctx, updateQuery, id, expectedChecksum, in.Name, in.ContentType, in.Size, in.Checksum)
+	row := p.QueryRow(ctx, updateQuery, uuid, expectedChecksum, in.Name, in.ContentType, in.Size, in.Checksum)
 	updated, err := scanFileMetadata(row)
 	if err != nil {
-		return nil, fmt.Errorf("cannot update file metadata %s with checksum %s: %w", id, expectedChecksum, mapError(err))
+		return nil, fmt.Errorf("cannot update file metadata %s with checksum %s: %w", uuid, expectedChecksum, mapError(err))
 	}
 
 	return updated, nil
 }
 
-func (s *postgresStore) Delete(ctx context.Context, id uuid.UUID) (err error) {
+func (s *postgresStore) Delete(ctx context.Context, uuid uuid.UUID) (err error) {
 	ctx, end := s.observe(ctx, "Delete")
 	defer end(&err)
 
@@ -385,13 +385,13 @@ func (s *postgresStore) Delete(ctx context.Context, id uuid.UUID) (err error) {
 		return err
 	}
 
-	tag, err := p.Exec(ctx, deleteQuery, id)
+	tag, err := p.Exec(ctx, deleteQuery, uuid)
 	if err != nil {
-		return fmt.Errorf("cannot delete file metadata %s: %w", id, mapError(err))
+		return fmt.Errorf("cannot delete file metadata %s: %w", uuid, mapError(err))
 	}
 
 	if tag.RowsAffected() == 0 {
-		return fmt.Errorf("cannot delete file metadata %s: %w", id, pg.ErrNotFound)
+		return fmt.Errorf("cannot delete file metadata %s: %w", uuid, pg.ErrNotFound)
 	}
 
 	return nil

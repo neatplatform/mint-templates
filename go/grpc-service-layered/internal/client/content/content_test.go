@@ -16,6 +16,12 @@ import (
 	"go.opentelemetry.io/otel/metric/noop"
 )
 
+func TestMain(m *testing.M) {
+	telemetry.SetProbe(telemetry.NewNoopProbe())
+
+	m.Run()
+}
+
 func TestConfig_validate(t *testing.T) {
 	tests := []struct {
 		name          string
@@ -145,12 +151,12 @@ func TestNew(t *testing.T) {
 			assert.NoError(t, err)
 			assert.IsType(t, &client{}, c)
 
-			cl, ok := c.(*client)
+			cc, ok := c.(*client)
 			assert.True(t, ok)
-			assert.NotNil(t, cl.config)
-			assert.NotNil(t, cl.newS3Client)
-			assert.NotNil(t, cl.newS3Client(cl.config))
-			assert.Nil(t, cl.s3Client)
+			assert.NotNil(t, cc.config)
+			assert.NotNil(t, cc.newS3Client)
+			assert.NotNil(t, cc.newS3Client(cc.config))
+			assert.Nil(t, cc.s3Client)
 		})
 	}
 }

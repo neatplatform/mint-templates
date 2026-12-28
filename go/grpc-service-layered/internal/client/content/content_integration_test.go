@@ -37,14 +37,22 @@ import (
 )
 
 func TestIntegration_Client_Lifecycle(t *testing.T) {
-	ctx, cancel := context.WithTimeout(t.Context(), timeout)
-	defer cancel()
-
 	config := getIntegrationConfig()
 	cleanupBucket(t, config.Bucket)
 
 	c, err := New(telemetry.NewNoopProbe(), config)
 	require.NoError(t, err)
+
+	t.Cleanup(func() {
+		// t.Context is canceled before cleanup functions run.
+		ctx, cancel := context.WithTimeout(context.Background(), timeout)
+		defer cancel()
+
+		assert.NoError(t, c.Disconnect(ctx), "cannot disconnect %s", c)
+	})
+
+	ctx, cancel := context.WithTimeout(t.Context(), timeout)
+	defer cancel()
 
 	// Not connected yet.
 	assert.EqualError(t, c.CheckHealth(ctx), "content: Connect must be called first")
@@ -130,21 +138,24 @@ const timeout = 30 * time.Second
 func newIntegrationClient(t *testing.T) (context.Context, Client) {
 	t.Helper()
 
-	ctx, cancel := context.WithTimeout(t.Context(), timeout)
-	t.Cleanup(cancel)
-
 	config := getIntegrationConfig()
 	cleanupBucket(t, config.Bucket)
 
 	c, err := New(telemetry.NewNoopProbe(), config)
 	require.NoError(t, err)
 
+	ctx, cancel := context.WithTimeout(t.Context(), timeout)
+	t.Cleanup(cancel)
+
 	err = c.Connect(ctx)
 	require.NoError(t, err, "cannot connect to RustFS")
 
 	t.Cleanup(func() {
 		// t.Context is canceled before cleanup functions run.
-		assert.NoError(t, c.Disconnect(context.Background()))
+		ctx, cancel := context.WithTimeout(context.Background(), timeout)
+		defer cancel()
+
+		assert.NoError(t, c.Disconnect(ctx), "cannot disconnect %s", c)
 	})
 
 	return ctx, c

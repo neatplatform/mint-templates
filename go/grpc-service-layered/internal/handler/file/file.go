@@ -1,4 +1,6 @@
-// package file TBD
+// Package file implements the gRPC handler for the file service in layered architecture.
+// It converts between protobuf messages and domain models, delegates to the file controller,
+// and maps controller errors to gRPC status codes.
 package file
 
 import (
@@ -18,17 +20,17 @@ import (
 	filemodel "grpc-service-layered/internal/model/file"
 )
 
-// Handler TBD
+// Handler is the gRPC server interface for the file service.
 type Handler = filev1.FileServiceServer
 
-// handler tbd
+// handler implements the Handler interface.
 type handler struct {
 	filev1.UnimplementedFileServiceServer
 
 	fileController filecontroller.Controller
 }
 
-// New tbd
+// New creates a new gRPC handler for the file service.
 func New(fileController filecontroller.Controller) Handler {
 	return &handler{
 		fileController: fileController,
