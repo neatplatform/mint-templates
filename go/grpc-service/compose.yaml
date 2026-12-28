@@ -1,0 +1,114 @@
+## https://docs.docker.com/reference/compose-file/
+##
+
+name: grpc-service
+
+volumes:
+  postgres_data: {}
+  rustfs_data: {}
+
+services:
+
+  # https://hub.docker.com/_/postgres
+  postgres:
+    image: postgres:19.0
+    container_name: postgres
+    hostname: postgres
+    restart: unless-stopped
+    ports:
+      - "5432:5432"
+    environment:
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=postgres
+      - POSTGRES_DB=files
+    volumes:
+      - postgres_data:/var/lib/postgresql
+      - ./db/init:/docker-entrypoint-initdb.d:ro  # Runs only when Postgres finds its data directory empty.
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready --host 127.0.0.1 --port 5432 --username postgres --dbname files"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    command: [
+      "postgres",
+      "-c", "listen_addresses=*",
+      "-c", "port=5432",
+      "-c", "max_connections=100",
+      "-c", "shared_buffers=128MB",
+      "-c", "work_mem=4MB",
+      "-c", "maintenance_work_mem=64MB",
+      "-c", "effective_cache_size=512MB",
+      "-c", "wal_level=replica",
+      "-c", "max_wal_size=1GB",
+      "-c", "min_wal_size=80MB",
+      "-c", "log_timezone=UTC",
+      "-c", "log_destination=stderr",
+      "-c", "timezone=UTC",
+      "-c", "datestyle=iso, mdy",
+    ]
+
+  # https://docs.rustfs.com
+  # https://hub.docker.com/r/rustfs/rustfs
+  rustfs:
+    image: rustfs/rustfs:1.1.0
+    container_name: rustfs
+    hostname: rustfs
+    restart: unless-stopped
+    ports:
+      - "9000:9000" # S3 API
+      - "9001:9001" # Web console
+    environment:
+      - RUSTFS_VOLUMES=/data
+      - RUSTFS_ADDRESS=0.0.0.0:9000
+      - RUSTFS_CONSOLE_ADDRESS=0.0.0.0:9001
+      - RUSTFS_CONSOLE_ENABLE=true
+      - RUSTFS_ACCESS_KEY=rustfsadmin
+      - RUSTFS_SECRET_KEY=rustfsadmin
+      - RUSTFS_REGION=ca-central-1
+    volumes:
+      - rustfs_data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:9000/health/ready"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  # Built from the local Dockerfile.
+  # The image is distroless and has no shell or curl, so there is no container health check.
+  service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: grpc-service:local
+    container_name: grpc-service
+    hostname: grpc-service
+    restart: unless-stopped
+    stop_grace_period: 45s  # Longer than the graceful shutdown and telemetry flush timeouts combined.
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rustfs:
+        condition: service_healthy
+    ports:
+      - "8080:8080" # gRPC service
+      - "9090:9090" # System HTTP server
+    environment:
+      - NAME=grpc-service
+      - ENVIRONMENT=local
+      - REGION=local
+      - SERVICE_PORT=8080
+      - SYSTEM_PORT=9090
+      - LOG_LEVEL=debug
+      - POSTGRES_HOST=postgres
+      - POSTGRES_PORT=5432
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=postgres
+      - POSTGRES_DATABASE=files
+      - POSTGRES_SSL_MODE=disable
+      - S3_ACCESS_KEY=rustfsadmin
+      - S3_SECRET_KEY=rustfsadmin
+      - S3_ENDPOINT=http://rustfs:9000
+      - S3_REGION=ca-central-1
+      - S3_BUCKET=files

@@ -7,10 +7,9 @@ import (
 	"fmt"
 	"net"
 
-	"google.golang.org/grpc"
-
 	"github.com/neatplatform/mint/grace"
 	"github.com/neatplatform/mint/health"
+	"google.golang.org/grpc"
 
 	grpctelemetry "github.com/neatplatform/mint/telemetry/grpc"
 	grpchealth "google.golang.org/grpc/health"

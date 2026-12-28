@@ -28,9 +28,9 @@ func TestNew(t *testing.T) {
 
 		assert.IsType(t, &handler{}, h)
 
-		hdlr, ok := h.(*handler)
+		hh, ok := h.(*handler)
 		assert.True(t, ok)
-		assert.Same(t, fileController, hdlr.fileController)
+		assert.Same(t, fileController, hh.fileController)
 	})
 }
 

@@ -15,7 +15,7 @@
 //	POSTGRES_PORT      (default: 5432)
 //	POSTGRES_USER      (default: postgres)
 //	POSTGRES_PASSWORD  (default: postgres)
-//	POSTGRES_DB        (default: files)
+//	POSTGRES_DATABASE  (default: files)
 //
 // Tests must be independent of each other: each test creates and cleans up its own state.
 
@@ -45,12 +45,20 @@ import (
 )
 
 func TestIntegration_PostgresStore_Lifecycle(t *testing.T) {
-	ctx, cancel := context.WithTimeout(t.Context(), timeout)
-	defer cancel()
-
 	config := getIntegrationConfig(t)
 	store, err := New(telemetry.NewNoopProbe(), config)
 	require.NoError(t, err)
+
+	t.Cleanup(func() {
+		// t.Context is canceled before cleanup functions run.
+		ctx, cancel := context.WithTimeout(context.Background(), timeout)
+		defer cancel()
+
+		assert.NoError(t, store.Disconnect(ctx), "cannot disconnect %s", store)
+	})
+
+	ctx, cancel := context.WithTimeout(t.Context(), timeout)
+	defer cancel()
 
 	// Not connected yet.
 	assert.EqualError(t, store.CheckHealth(ctx), "metadata: Connect must be called first")
@@ -85,8 +93,8 @@ func TestIntegration_PostgresStore_Create(t *testing.T) {
 			m := createFileMetadata(t, ctx, store, in)
 
 			assert.NotEqual(t, uuid.Nil(), m.UUID)
-			assertMatchesInput(t, in, m)
 
+			assertMatchesInput(t, in, m)
 			assert.Equal(t, m.CreatedAt, m.UpdatedAt)
 			assert.Equal(t, time.UTC, m.CreatedAt.Location())
 		})
@@ -173,8 +181,8 @@ func TestIntegration_PostgresStore_List(t *testing.T) {
 			require.True(t, len(page) <= opts.Size)
 
 			for _, m := range page {
-				if slices.ContainsFunc(created, func(c *filemodel.FileMetadata) bool {
-					return c.UUID == m.UUID
+				if slices.ContainsFunc(created, func(x *filemodel.FileMetadata) bool {
+					return x.UUID == m.UUID
 				}) {
 					found = append(found, m)
 				}
@@ -200,6 +208,7 @@ func TestIntegration_PostgresStore_List(t *testing.T) {
 
 		require.NoError(t, err)
 		require.Len(t, page, 2)
+
 		assert.Equal(t, created[2:4], page)
 	})
 
@@ -233,6 +242,7 @@ func TestIntegration_PostgresStore_Update(t *testing.T) {
 
 		m, err := store.Get(ctx, created.UUID)
 		require.NoError(t, err)
+
 		assert.Equal(t, updated, m)
 	})
 
@@ -268,6 +278,7 @@ func TestIntegration_PostgresStore_Update(t *testing.T) {
 
 		m, err := store.Get(ctx, created.UUID)
 		require.NoError(t, err)
+
 		assert.Equal(t, created, m)
 	})
 
@@ -287,6 +298,7 @@ func TestIntegration_PostgresStore_Update(t *testing.T) {
 
 		m, err := store.Get(ctx, created.UUID)
 		require.NoError(t, err)
+
 		assert.Equal(t, created, m)
 	})
 }
@@ -325,19 +337,22 @@ const timeout = 30 * time.Second
 func newIntegrationStore(t *testing.T) (context.Context, Store) {
 	t.Helper()
 
-	ctx, cancel := context.WithTimeout(t.Context(), timeout)
-	t.Cleanup(cancel)
-
 	config := getIntegrationConfig(t)
 	store, err := New(telemetry.NewNoopProbe(), config)
 	require.NoError(t, err)
+
+	ctx, cancel := context.WithTimeout(t.Context(), timeout)
+	t.Cleanup(cancel)
 
 	err = store.Connect(ctx)
 	require.NoError(t, err, "cannot connect to PostgreSQL")
 
 	t.Cleanup(func() {
 		// t.Context is canceled before cleanup functions run.
-		assert.NoError(t, store.Disconnect(context.Background()))
+		ctx, cancel := context.WithTimeout(context.Background(), timeout)
+		defer cancel()
+
+		assert.NoError(t, store.Disconnect(ctx), "cannot disconnect %s", store)
 	})
 
 	return ctx, store

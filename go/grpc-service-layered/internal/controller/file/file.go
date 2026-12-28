@@ -82,7 +82,7 @@ func New(metadataStore metadata.Store, contentClient content.Client) Controller 
 }
 
 func (c *controller) GetFileMetadata(ctx context.Context, req *filemodel.GetFileMetadataRequest) (*filemodel.GetFileMetadataResponse, error) {
-	md, err := c.metadataStore.Get(ctx, req.UUID)
+	meta, err := c.metadataStore.Get(ctx, req.UUID)
 	if err != nil {
 		if errors.Is(err, pg.ErrNotFound) {
 			return nil, fmt.Errorf("%w: %s", ErrNotFound, req.UUID)
@@ -91,7 +91,7 @@ func (c *controller) GetFileMetadata(ctx context.Context, req *filemodel.GetFile
 	}
 
 	return &filemodel.GetFileMetadataResponse{
-		Metadata: *md,
+		Metadata: *meta,
 	}, nil
 }
 
@@ -240,7 +240,8 @@ func (c *controller) DownloadFile(ctx context.Context, req *filemodel.DownloadFi
 		meta, err := c.metadataStore.Get(ctx, req.UUID)
 		if err != nil {
 			if errors.Is(err, pg.ErrNotFound) {
-				err = fmt.Errorf("%w: %s", ErrNotFound, req.UUID)
+				yield(nil, fmt.Errorf("%w: %s", ErrNotFound, req.UUID))
+				return
 			}
 
 			yield(nil, err)

@@ -264,7 +264,7 @@ func (c *client) ensureBucket(ctx context.Context, sc s3Client) error {
 }
 
 func (c *client) Disconnect(ctx context.Context) (err error) {
-	ctx, end := c.observe(ctx, "Disconnect")
+	_, end := c.observe(ctx, "Disconnect")
 	defer end(&err)
 
 	c.mu.Lock()

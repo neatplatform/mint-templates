@@ -21,6 +21,12 @@ import (
 	filemodel "grpc-service-layered/internal/model/file"
 )
 
+func TestMain(m *testing.M) {
+	telemetry.SetProbe(telemetry.NewNoopProbe())
+
+	m.Run()
+}
+
 func TestNew(t *testing.T) {
 	tests := []struct {
 		name          string
@@ -48,20 +54,20 @@ func TestNew(t *testing.T) {
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			store, err := New(tc.probe, tc.c)
+			s, err := New(tc.probe, tc.c)
 
 			if tc.expectedError != "" {
-				assert.Nil(t, store)
+				assert.Nil(t, s)
 				assert.EqualError(t, err, tc.expectedError)
 				return
 			}
 
 			assert.NoError(t, err)
-			assert.IsType(t, &postgresStore{}, store)
+			assert.IsType(t, &postgresStore{}, s)
 
-			s, ok := store.(*postgresStore)
+			ps, ok := s.(*postgresStore)
 			assert.True(t, ok)
-			assert.NotNil(t, s.config)
+			assert.NotNil(t, ps.config)
 		})
 	}
 }
@@ -356,7 +362,7 @@ func TestPostgresStore_Get(t *testing.T) {
 		name          string
 		s             *postgresStore
 		ctx           context.Context
-		id            uuid.UUID
+		uuid          uuid.UUID
 		expectedModel *filemodel.FileMetadata
 		expectedError string
 	}{
@@ -364,7 +370,7 @@ func TestPostgresStore_Get(t *testing.T) {
 			name:          "NotConnected",
 			s:             &postgresStore{},
 			ctx:           context.Background(),
-			id:            id,
+			uuid:          id,
 			expectedError: "metadata: Connect must be called first",
 		},
 		{
@@ -377,7 +383,7 @@ func TestPostgresStore_Get(t *testing.T) {
 				},
 			},
 			ctx:           context.Background(),
-			id:            id,
+			uuid:          id,
 			expectedError: "not found",
 		},
 		{
@@ -390,7 +396,7 @@ func TestPostgresStore_Get(t *testing.T) {
 				},
 			},
 			ctx:           context.Background(),
-			id:            id,
+			uuid:          id,
 			expectedError: "connection reset by peer",
 		},
 		{
@@ -402,8 +408,8 @@ func TestPostgresStore_Get(t *testing.T) {
 					},
 				},
 			},
-			ctx: context.Background(),
-			id:  id,
+			ctx:  context.Background(),
+			uuid: id,
 			expectedModel: &filemodel.FileMetadata{
 				UUID:        id,
 				Name:        "README.md",
@@ -420,7 +426,7 @@ func TestPostgresStore_Get(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			tc.s.metrics.opDuration = noop.Int64Histogram{}
 
-			m, err := tc.s.Get(tc.ctx, tc.id)
+			m, err := tc.s.Get(tc.ctx, tc.uuid)
 
 			if tc.expectedError != "" {
 				assert.Nil(t, m)
@@ -571,7 +577,7 @@ func TestPostgresStore_Update(t *testing.T) {
 		name             string
 		s                *postgresStore
 		ctx              context.Context
-		id               uuid.UUID
+		uuid             uuid.UUID
 		expectedChecksum string
 		in               *FileMetadataInput
 		expectedModel    *filemodel.FileMetadata
@@ -581,7 +587,7 @@ func TestPostgresStore_Update(t *testing.T) {
 			name:             "NotConnected",
 			s:                &postgresStore{},
 			ctx:              context.Background(),
-			id:               id,
+			uuid:             id,
 			expectedChecksum: expectedChecksum,
 			in:               nil,
 			expectedError:    "metadata: Connect must be called first",
@@ -592,7 +598,7 @@ func TestPostgresStore_Update(t *testing.T) {
 				pool: &SpyPool{},
 			},
 			ctx:              context.Background(),
-			id:               id,
+			uuid:             id,
 			expectedChecksum: expectedChecksum,
 			in:               nil,
 			expectedError:    "metadata input cannot be nil: invalid input",
@@ -607,7 +613,7 @@ func TestPostgresStore_Update(t *testing.T) {
 				},
 			},
 			ctx:              context.Background(),
-			id:               id,
+			uuid:             id,
 			expectedChecksum: expectedChecksum,
 			in:               in,
 			expectedError:    "not found",
@@ -622,7 +628,7 @@ func TestPostgresStore_Update(t *testing.T) {
 				},
 			},
 			ctx:              context.Background(),
-			id:               id,
+			uuid:             id,
 			expectedChecksum: expectedChecksum,
 			in:               in,
 			expectedError:    "invalid input: ERROR: check constraint violated (SQLSTATE 23514)",
@@ -637,7 +643,7 @@ func TestPostgresStore_Update(t *testing.T) {
 				},
 			},
 			ctx:              context.Background(),
-			id:               id,
+			uuid:             id,
 			expectedChecksum: expectedChecksum,
 			in:               in,
 			expectedError:    "connection reset by peer",
@@ -652,7 +658,7 @@ func TestPostgresStore_Update(t *testing.T) {
 				},
 			},
 			ctx:              context.Background(),
-			id:               id,
+			uuid:             id,
 			expectedChecksum: expectedChecksum,
 			in:               in,
 			expectedModel: &filemodel.FileMetadata{
@@ -671,7 +677,7 @@ func TestPostgresStore_Update(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			tc.s.metrics.opDuration = noop.Int64Histogram{}
 
-			m, err := tc.s.Update(tc.ctx, tc.id, tc.expectedChecksum, tc.in)
+			m, err := tc.s.Update(tc.ctx, tc.uuid, tc.expectedChecksum, tc.in)
 
 			if tc.expectedError != "" {
 				assert.Nil(t, m)
@@ -691,14 +697,14 @@ func TestPostgresStore_Delete(t *testing.T) {
 		name          string
 		s             *postgresStore
 		ctx           context.Context
-		id            uuid.UUID
+		uuid          uuid.UUID
 		expectedError string
 	}{
 		{
 			name:          "NotConnected",
 			s:             &postgresStore{},
 			ctx:           context.Background(),
-			id:            id,
+			uuid:          id,
 			expectedError: "metadata: Connect must be called first",
 		},
 		{
@@ -711,7 +717,7 @@ func TestPostgresStore_Delete(t *testing.T) {
 				},
 			},
 			ctx:           context.Background(),
-			id:            id,
+			uuid:          id,
 			expectedError: "connection reset by peer",
 		},
 		{
@@ -724,7 +730,7 @@ func TestPostgresStore_Delete(t *testing.T) {
 				},
 			},
 			ctx:           context.Background(),
-			id:            id,
+			uuid:          id,
 			expectedError: "not found",
 		},
 		{
@@ -736,8 +742,8 @@ func TestPostgresStore_Delete(t *testing.T) {
 					},
 				},
 			},
-			ctx: context.Background(),
-			id:  id,
+			ctx:  context.Background(),
+			uuid: id,
 		},
 	}
 
@@ -745,7 +751,7 @@ func TestPostgresStore_Delete(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			tc.s.metrics.opDuration = noop.Int64Histogram{}
 
-			err := tc.s.Delete(tc.ctx, tc.id)
+			err := tc.s.Delete(tc.ctx, tc.uuid)
 
 			if tc.expectedError != "" {
 				assert.ErrorContains(t, err, tc.expectedError)
