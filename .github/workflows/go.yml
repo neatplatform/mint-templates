@@ -31,12 +31,14 @@ jobs:
         with:
           paths: |
             ./go/grpc-service/**
+            ./.github/workflows/reusable-go-service.yml
       - name: Check grpc-service-layered
         id: grpc-service-layered
         uses: neatplatform/actions/check-paths@main
         with:
           paths: |
             ./go/grpc-service-layered/**
+            ./.github/workflows/reusable-go-service.yml
       - name: Check library
         id: library
         uses: neatplatform/actions/check-paths@main
@@ -58,22 +60,20 @@ jobs:
     name: grpc-service
     needs: check-paths
     if: needs.check-paths.outputs.grpc-service-changed == 'true'
-    uses: neatplatform/actions/.github/workflows/reusable-go.yml@main
+    uses: ./.github/workflows/reusable-go-service.yml
     permissions:
       contents: read
     with:
       path: ./go/grpc-service
-      build_command: make build
   grpc-service-layered:
     name: grpc-service-layered
     needs: check-paths
     if: needs.check-paths.outputs.grpc-service-layered-changed == 'true'
-    uses: neatplatform/actions/.github/workflows/reusable-go.yml@main
+    uses: ./.github/workflows/reusable-go-service.yml
     permissions:
       contents: read
     with:
       path: ./go/grpc-service-layered
-      build_command: make build
   library:
     name: library
     needs: check-paths
