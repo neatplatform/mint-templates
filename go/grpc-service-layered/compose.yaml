@@ -85,7 +85,6 @@ services:
     container_name: grpc-service-layered
     hostname: grpc-service-layered
     restart: unless-stopped
-    stop_grace_period: 45s  # Longer than the graceful shutdown and telemetry flush timeouts combined.
     depends_on:
       postgres:
         condition: service_healthy
