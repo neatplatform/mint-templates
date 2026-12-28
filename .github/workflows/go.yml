@@ -83,3 +83,43 @@ jobs:
       contents: read
     with:
       path: ./go/library
+
+  # Status gates: mark these as the required checks in branch protection.
+  # Each always runs and reports a single check, whether its stack job ran or was skipped.
+  # A gate fails if check-paths or its stack job failed or was cancelled; otherwise it passes.
+  command-line-app-status:
+    name: command-line-app status
+    needs: [ check-paths, command-line-app ]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check Result
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: exit 1
+  grpc-service-status:
+    name: grpc-service status
+    needs: [ check-paths, grpc-service ]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check Result
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: exit 1
+  grpc-service-layered-status:
+    name: grpc-service-layered status
+    needs: [ check-paths, grpc-service-layered ]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check Result
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: exit 1
+  library-status:
+    name: library status
+    needs: [ check-paths, library ]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check Result
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: exit 1
